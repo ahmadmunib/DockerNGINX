@@ -48,3 +48,7 @@ build/
 # Backup files
 *.bak
 *.backup
+logs/nginx/access.log
+ 
+# Local git backup folders (do not commit)
+.git_backup_*/
