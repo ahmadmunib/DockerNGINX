@@ -1,0 +1,54 @@
+services:
+  nginx:
+    image: nginx:alpine
+    container_name: nginx-proxy
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ${SSL_CERT_PATH}:/etc/nginx/ssl/cert.pem
+      - ${SSL_KEY_PATH}:/etc/nginx/ssl/privKey.pem
+      - ./logs/nginx:/var/log/nginx
+    environment:
+      - NGINX_ENV=${NGINX_ENV:-development}
+      - TZ=${TZ:-Asia/Muscat}
+    depends_on:
+      - nginx-config
+
+  nginx-config:
+    image: nginx:alpine
+    container_name: nginx-config-helper
+    restart: "no"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+    env_file:
+      - .env
+    command: >
+      sh -c "
+        set -e;
+        
+        # Check if the nginx.conf file exists, if not, copy the default config
+        if [ ! -f /etc/nginx/nginx.conf ]; then
+          cp /etc/nginx/nginx.conf.default /etc/nginx/nginx.conf;
+        fi;
+        
+        # Install envsubst (gettext) on Alpine image
+        apk add --no-cache gettext >/dev/null 2>&1 || true;
+        
+        # Render template to default.conf if template exists
+        if [ -f /etc/nginx/conf.d/default.conf.template ]; then
+          echo 'Rendering default.conf from template with env vars...';
+          DOLLAR='$' envsubst < /etc/nginx/conf.d/default.conf.template > /etc/nginx/conf.d/default.conf;
+        else
+          echo 'Template not found: /etc/nginx/conf.d/default.conf.template (skipping)';
+        fi;
+        
+        echo 'NGINX configuration initialized';
+      "
+
+
+volumes:
+  nginx-logs:
+    driver: local
